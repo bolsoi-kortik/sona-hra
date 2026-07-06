@@ -1,0 +1,684 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Intrapodnikání - hra ke státnicím</title>
+<style>
+  :root {
+    --bg: #0f1226;
+    --bg2: #171a35;
+    --card: #3a2f8f;
+    --card2: #4b3ec2;
+    --card-hover: #5a4ce0;
+    --accent: #ffd23f;
+    --accent2: #ffe27a;
+    --text: #f4f5ff;
+    --muted: #b7b9d8;
+    --good: #2fbf71;
+    --good2: #23a35d;
+    --bad: #e0556b;
+    --bad2: #c53f55;
+    --used: #23253f;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+    font-size: 17px;
+    line-height: 1.4;
+    -webkit-text-size-adjust: 100%;
+  }
+  header {
+    padding: 16px 16px 8px;
+    text-align: center;
+  }
+  h1 {
+    margin: 0 0 4px;
+    font-size: 24px;
+    color: var(--accent);
+    letter-spacing: 0.3px;
+  }
+  .subtitle {
+    margin: 0 auto;
+    max-width: 640px;
+    color: var(--muted);
+    font-size: 15px;
+  }
+  .topbar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    align-items: center;
+    justify-content: center;
+    padding: 10px 12px 6px;
+  }
+  .score {
+    background: linear-gradient(135deg, #2a2d55, #1c1f3d);
+    border: 2px solid var(--accent);
+    color: var(--accent);
+    font-weight: 700;
+    font-size: 20px;
+    padding: 10px 18px;
+    border-radius: 12px;
+    min-width: 120px;
+    text-align: center;
+  }
+  button {
+    font-family: inherit;
+    cursor: pointer;
+    border: none;
+    border-radius: 12px;
+    font-size: 17px;
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: rgba(255,210,63,0.4);
+    -webkit-appearance: none;
+    appearance: none;
+  }
+  .ctrl {
+    background: #2a2d55;
+    color: var(--text);
+    border: 1px solid #454a80;
+    padding: 12px 18px;
+    font-weight: 600;
+  }
+  .ctrl:hover { background: #363a6b; }
+  .ctrl.primary {
+    background: var(--accent);
+    color: #221a00;
+    border-color: var(--accent);
+  }
+  .ctrl.primary:hover { background: var(--accent2); }
+
+  /* Board */
+  .board-wrap {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    padding: 12px;
+  }
+  .board {
+    display: flex;
+    gap: 10px;
+    min-width: 720px;
+    margin: 0 auto;
+    justify-content: center;
+  }
+  .col {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    flex: 1 1 0;
+    min-width: 116px;
+  }
+  .cat {
+    background: linear-gradient(135deg, #6a5cff, #4b3ec2);
+    color: #fff;
+    font-weight: 700;
+    font-size: 14px;
+    text-align: center;
+    padding: 12px 6px;
+    border-radius: 12px;
+    min-height: 64px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    line-height: 1.2;
+  }
+  .cell {
+    background: linear-gradient(135deg, var(--card2), var(--card));
+    color: var(--accent);
+    font-weight: 800;
+    font-size: 22px;
+    min-height: 64px;
+    border: 1px solid #6155c9;
+    transition: transform 0.05s ease, background 0.15s ease;
+  }
+  .cell:hover { background: linear-gradient(135deg, var(--card-hover), var(--card2)); }
+  .cell:active { transform: scale(0.97); }
+  .cell.used {
+    background: var(--used);
+    color: #5b5f85;
+    border-color: #2c2f4d;
+    cursor: default;
+    box-shadow: none;
+  }
+
+  /* Modal */
+  .overlay {
+    position: fixed;
+    top: 0; left: 0; right: 0; bottom: 0;
+    background: rgba(6, 7, 20, 0.82);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+    z-index: 50;
+  }
+  .overlay.open { display: flex; }
+  .modal {
+    background: linear-gradient(160deg, #23264a, #1a1d3a);
+    border: 2px solid #4b3ec2;
+    border-radius: 18px;
+    width: 100%;
+    max-width: 560px;
+    max-height: 90vh;
+    overflow-y: auto;
+    padding: 20px;
+    box-shadow: 0 20px 60px rgba(0,0,0,0.5);
+  }
+  .q-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 12px;
+  }
+  .q-cat {
+    color: var(--accent2);
+    font-weight: 700;
+    font-size: 16px;
+  }
+  .q-points {
+    background: var(--accent);
+    color: #221a00;
+    font-weight: 800;
+    padding: 4px 12px;
+    border-radius: 999px;
+    font-size: 18px;
+  }
+  .q-text {
+    font-size: clamp(22px, 5vw, 28px);
+    font-weight: 600;
+    margin: 8px 0 18px;
+    line-height: 1.35;
+  }
+  .answer-box {
+    background: #14162e;
+    border: 1px solid #34386a;
+    border-radius: 12px;
+    padding: 14px;
+    margin: 14px 0;
+    display: none;
+  }
+  .answer-box.show { display: block; }
+  .answer-box .label {
+    color: var(--accent);
+    font-weight: 700;
+    font-size: 14px;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+  }
+  .answer-box .val { margin: 4px 0 12px; font-size: clamp(20px, 4.2vw, 24px); }
+  .answer-box .val.last { margin-bottom: 0; }
+  .btn-row {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin-top: 8px;
+  }
+  .big {
+    padding: 16px;
+    font-size: 18px;
+    font-weight: 700;
+    min-height: 56px;
+  }
+  .btn-reveal { background: var(--accent); color: #221a00; }
+  .btn-reveal:hover { background: var(--accent2); }
+  .btn-good { background: var(--good); color: #fff; }
+  .btn-good:hover { background: var(--good2); }
+  .btn-bad { background: var(--bad); color: #fff; }
+  .btn-bad:hover { background: var(--bad2); }
+  .btn-back { background: #2a2d55; color: var(--text); border: 1px solid #454a80; }
+  .btn-back:hover { background: #363a6b; }
+
+  footer {
+    text-align: center;
+    color: #6b6f97;
+    font-size: 13px;
+    padding: 16px;
+  }
+  @media (max-width: 520px) {
+    h1 { font-size: 20px; }
+    .cell { font-size: 20px; }
+  }
+</style>
+</head>
+<body>
+  <noscript>
+    <div style="background:#ffd23f;color:#221a00;padding:14px;text-align:center;font-weight:700;font-size:16px;">
+      Otevři tuto stránku v prohlížeči (Chrome / Safari). V náhledu souboru hra nefunguje.
+    </div>
+  </noscript>
+  <header>
+    <h1>Intrapodnikání - hra ke státnicím</h1>
+    <p class="subtitle">Vyber téma a počet bodů. Odpověz pojmem nebo krátkým vysvětlením.</p>
+  </header>
+
+  <div class="topbar">
+    <div class="score">Body: <span id="scoreVal">0</span></div>
+    <button type="button" class="ctrl primary" id="btnNew">Nová hra</button>
+    <button type="button" class="ctrl" id="btnRules">Pravidla</button>
+  </div>
+
+  <div class="board-wrap">
+    <div class="board" id="board"></div>
+  </div>
+
+  <footer>SZZ · intrapodnikání · tréninková hra pro Soňu</footer>
+
+  <!-- Question modal -->
+  <div class="overlay" id="qOverlay">
+    <div class="modal" id="qModal">
+      <div class="q-head">
+        <span class="q-cat" id="qCat"></span>
+        <span class="q-points" id="qPoints"></span>
+      </div>
+      <div class="q-text" id="qText"></div>
+
+      <div class="answer-box" id="answerBox">
+        <div class="label">Odpověď</div>
+        <div class="val" id="aText"></div>
+        <div class="label">Doplňující otázka</div>
+        <div class="val last" id="aFollow"></div>
+      </div>
+
+      <div class="btn-row" id="stageQuestion">
+        <button type="button" class="big btn-reveal" id="btnReveal">Zobrazit odpověď</button>
+        <button type="button" class="big btn-back" id="btnBack1">Zpět na menu</button>
+      </div>
+
+      <div class="btn-row" id="stageAnswer" style="display:none;">
+        <button type="button" class="big btn-good" id="btnGood">Správně - přidat body</button>
+        <button type="button" class="big btn-bad" id="btnBad">Špatně / bez bodů</button>
+        <button type="button" class="big btn-back" id="btnBack2">Zpět na menu</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Rules modal -->
+  <div class="overlay" id="rulesOverlay">
+    <div class="modal">
+      <div class="q-head"><span class="q-cat">Pravidla</span></div>
+      <div style="font-size:18px; line-height:1.55;">
+        <p>Vyber téma a počet bodů. Přečti otázku a zkus odpovědět správným pojmem nebo krátkým vysvětlením. Potom zobraz odpověď. Pokud odpověď byla správná, přidej body. Po odpovědi zkus ještě doplňující otázku, protože ta trénuje odpověď ke státnicím.</p>
+      </div>
+      <div class="btn-row">
+        <button type="button" class="big btn-reveal" id="btnRulesClose">Zavřít</button>
+      </div>
+    </div>
+  </div>
+
+<script>
+(function () {
+  "use strict";
+
+  var STORAGE_KEY = "intrapodnikani_szz_hra_v1";
+
+  var gameData = [
+    {
+      category: "Základ intrapodnikání",
+      questions: [
+        {
+          points: 100,
+          question: "Tento pojem označuje situaci, kdy člověk nerozjíždí vlastní firmu, ale přichází s novými nápady uvnitř už existující organizace.",
+          answer: "intrapodnikání",
+          followUp: "Jak se intrapodnikání liší od klasického podnikání?"
+        },
+        {
+          points: 200,
+          question: "Organizace nebo člověk se nesoustředí jen na běžné úkoly, ale aktivně hledá nové možnosti, příležitosti a zlepšení.",
+          answer: "podnikavá orientace",
+          followUp: "Jak se může podnikavá orientace projevit ve firmě?"
+        },
+        {
+          points: 300,
+          question: "Tento pojem neříká jen, jestli v organizaci podnikavost existuje, ale jak silně a viditelně se opravdu projevuje v praxi.",
+          answer: "intenzita podnikavosti",
+          followUp: "Podle čeho by se dala intenzita podnikavosti poznat?"
+        },
+        {
+          points: 400,
+          question: "Může jít například o nový interní projekt, zlepšení procesu, nový produkt nebo službu. Nejde o samotné intrapodnikání, ale o konkrétní způsob, jak se projevuje.",
+          answer: "forma intrapodnikání",
+          followUp: "Jakou formu intrapodnikání bys uvedla jako příklad?"
+        },
+        {
+          points: 500,
+          question: "Tento přístup nepracuje s přesným plánem od začátku. Projekt se rozvíjí podle toho, jaké zdroje, lidé a možnosti jsou právě k dispozici.",
+          answer: "efektuační intrapodnikání",
+          followUp: "Proč může být tento přístup vhodný u nových projektů?"
+        }
+      ]
+    },
+    {
+      category: "Člověk a vlastnosti",
+      questions: [
+        {
+          points: 100,
+          question: "Tento člověk je zaměstnancem nebo členem organizace, ale chová se podnikavě: hledá příležitosti, přichází s nápady a snaží se prosadit změny.",
+          answer: "intrapodnikatel",
+          followUp: "Jaké vlastnosti by měl intrapodnikatel mít?"
+        },
+        {
+          points: 200,
+          question: "Tento pojem zahrnuje například tvořivost, odvahu, samostatnost, odpovědnost a schopnost prosazovat nové myšlenky.",
+          answer: "osobnost intrapodnikatele",
+          followUp: "Která vlastnost je podle tebe nejdůležitější?"
+        },
+        {
+          points: 300,
+          question: "Člověk nečeká, až mu někdo přesně řekne, co má dělat. Sám přichází s návrhem nebo řešením.",
+          answer: "iniciativa",
+          followUp: "Proč je iniciativa důležitá v organizaci?"
+        },
+        {
+          points: 400,
+          question: "Díky této schopnosti člověk dokáže najít nové řešení, podívat se na problém jinak nebo vymyslet něco, co předtím neexistovalo.",
+          answer: "kreativita",
+          followUp: "Jaký je rozdíl mezi kreativitou a inovací?"
+        },
+        {
+          points: 500,
+          question: "Člověk nereaguje až ve chvíli, kdy problém nastane, ale snaží se předvídat situaci a jednat dopředu.",
+          answer: "proaktivita",
+          followUp: "Jak by se proaktivita mohla projevit u manažera?"
+        }
+      ]
+    },
+    {
+      category: "Kultura a prostředí",
+      questions: [
+        {
+          points: 100,
+          question: "Tento pojem označuje hodnoty, pravidla, zvyky a způsob chování v organizaci. Může podporovat nové nápady, nebo je naopak brzdit.",
+          answer: "firemní kultura",
+          followUp: "Jaká firemní kultura podporuje intrapodnikání?"
+        },
+        {
+          points: 200,
+          question: "V takové organizaci lidé nejsou vedeni jen k plnění úkolů, ale také k hledání příležitostí, inovací a zlepšení.",
+          answer: "podnikavá organizace",
+          followUp: "Jak se podnikavá organizace liší od běžné organizace?"
+        },
+        {
+          points: 300,
+          question: "Pracovníci mají prostor rozhodovat, hledat vlastní řešení a nést odpovědnost za svou práci.",
+          answer: "autonomie pracovníků",
+          followUp: "Jaká rizika může mít příliš velká autonomie?"
+        },
+        {
+          points: 400,
+          question: "Lidé se nebojí říct svůj názor, položit otázku, navrhnout změnu nebo přiznat chybu, protože se nebojí okamžitého trestu nebo výsměchu.",
+          answer: "psychologické bezpečí",
+          followUp: "Proč je psychologické bezpečí důležité pro inovace?"
+        },
+        {
+          points: 500,
+          question: "Organizace nevnímá každou chybu jen jako selhání, ale také jako možnost poučení a zlepšení.",
+          answer: "tolerance chyb",
+          followUp: "Kde je hranice mezi tolerancí chyb a špatnou disciplínou?"
+        }
+      ]
+    },
+    {
+      category: "Podpora a překážky",
+      questions: [
+        {
+          points: 100,
+          question: "Jde o soubor opatření, díky kterým firma pomáhá lidem přicházet s novými nápady a realizovat je.",
+          answer: "podpora intrapodnikání",
+          followUp: "Jak může firma podporovat intrapodnikání?"
+        },
+        {
+          points: 200,
+          question: "Manažeři dávají lidem prostor, důvěru, zdroje a zpětnou vazbu, aby mohli rozvíjet nové nápady.",
+          answer: "podpora vedení",
+          followUp: "Co se stane, když vedení intrapodnikání nepodporuje?"
+        },
+        {
+          points: 300,
+          question: "Může zahrnovat finanční odměny, uznání, kariérní růst nebo jinou formu ocenění za aktivitu a nové nápady.",
+          answer: "motivační systém",
+          followUp: "Musí být motivace vždy finanční?"
+        },
+        {
+          points: 400,
+          question: "Může to být strach z chyb, byrokracie, nedostatek času, slabá podpora vedení nebo příliš přísná pravidla.",
+          answer: "bariéry intrapodnikání",
+          followUp: "Která bariéra je podle tebe nejčastější?"
+        },
+        {
+          points: 500,
+          question: "Když si lidé v týmu nepředávají informace, zkušenosti a nápady, inovace vznikají pomaleji. Tento proces tomu naopak pomáhá.",
+          answer: "sdílení znalostí",
+          followUp: "Jak může firma podporovat sdílení znalostí?"
+        }
+      ]
+    },
+    {
+      category: "Nápad a projekt",
+      questions: [
+        {
+          points: 100,
+          question: "Nový produkt, služba, postup nebo způsob řízení vznikne přímo uvnitř organizace.",
+          answer: "interní inovace",
+          followUp: "Jaký příklad interní inovace můžeš uvést?"
+        },
+        {
+          points: 200,
+          question: "Tento člověk podporuje změny, motivuje ostatní a pomáhá novým nápadům dostat se do praxe.",
+          answer: "inovační leader",
+          followUp: "Jak se inovační leader liší od běžného manažera?"
+        },
+        {
+          points: 300,
+          question: "V procesu nového nápadu může někdo nápad vymyslet, někdo ho podpořit, někdo řídit projekt a někdo ho realizovat.",
+          answer: "role v intrapodnikání",
+          followUp: "Jaké role mohou být důležité při realizaci nového projektu?"
+        },
+        {
+          points: 400,
+          question: "Jde zatím o návrh. Popisuje, co se má vytvořit, proč to má smysl, jaké zdroje budou potřeba a jaký může být přínos.",
+          answer: "intrapodnikatelský záměr",
+          followUp: "Co by měl intrapodnikatelský záměr obsahovat?"
+        },
+        {
+          points: 500,
+          question: "Tady už nejde jen o nápad na papíře. Má to cíl, tým, postup, časový rámec a očekávaný výsledek uvnitř organizace.",
+          answer: "intrapodnikatelský projekt",
+          followUp: "Podle čeho by se dal takový projekt hodnotit?"
+        }
+      ]
+    },
+    {
+      category: "Hodnocení a výsledky",
+      questions: [
+        {
+          points: 100,
+          question: "Firma sleduje například počet nových nápadů, počet realizovaných projektů, úspory, nové příjmy nebo zlepšení procesů.",
+          answer: "měření intrapodnikatelských aktivit",
+          followUp: "Co konkrétně by firma mohla měřit?"
+        },
+        {
+          points: 200,
+          question: "U tohoto procesu se posuzuje, jestli je projekt realistický, přínosný, finančně smysluplný a využitelný pro organizaci.",
+          answer: "hodnocení intrapodnikatelského projektu",
+          followUp: "Jaké kritérium hodnocení by bylo nejdůležitější?"
+        },
+        {
+          points: 300,
+          question: "Organizace se systematicky dívá na to, jak podporuje nové nápady, jaké projekty vznikají a jaké výsledky přinášejí.",
+          answer: "audit intrapodnikatelských aktivit",
+          followUp: "K čemu by takový audit firmě sloužil?"
+        },
+        {
+          points: 400,
+          question: "Tento pojem označuje schopnost organizace vytvářet a využívat nové nápady, technologie, postupy nebo příležitosti.",
+          answer: "inovační potenciál",
+          followUp: "Co může inovační potenciál zvyšovat?"
+        },
+        {
+          points: 500,
+          question: "Organizace neví jistě, jestli nový postup bude fungovat, proto ho nejdřív zkusí v menším rozsahu a podle výsledků se rozhodne dál.",
+          answer: "experimentování",
+          followUp: "Proč je experimentování důležité při inovacích?"
+        }
+      ]
+    }
+  ];
+
+  // ---- State ----
+  var state = { score: 0, used: {} };
+  var current = null; // {c, l, points}
+
+  function saveState() {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    } catch (e) { /* localStorage nedostupný - hra běží dál v paměti */ }
+  }
+
+  function loadState() {
+    try {
+      var raw = localStorage.getItem(STORAGE_KEY);
+      if (raw) {
+        var parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === "object") {
+          state.score = parsed.score || 0;
+          state.used = parsed.used || {};
+        }
+      }
+    } catch (e) { state = { score: 0, used: {} }; }
+  }
+
+  function keyOf(c, l) { return c + "-" + l; }
+
+  // ---- Rendering ----
+  var boardEl = document.getElementById("board");
+  var scoreEl = document.getElementById("scoreVal");
+
+  function renderScore() { scoreEl.textContent = state.score; }
+
+  function renderBoard() {
+    boardEl.innerHTML = "";
+    for (var c = 0; c < gameData.length; c++) {
+      var col = document.createElement("div");
+      col.className = "col";
+
+      var head = document.createElement("div");
+      head.className = "cat";
+      head.textContent = gameData[c].category;
+      col.appendChild(head);
+
+      var qs = gameData[c].questions;
+      for (var l = 0; l < qs.length; l++) {
+        var btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "cell";
+        var used = !!state.used[keyOf(c, l)];
+        if (used) {
+          btn.className += " used";
+          btn.textContent = "✓";
+          btn.disabled = true;
+        } else {
+          btn.textContent = qs[l].points;
+          (function (cc, ll) {
+            btn.addEventListener("click", function () { openQuestion(cc, ll); });
+          })(c, l);
+        }
+        col.appendChild(btn);
+      }
+      boardEl.appendChild(col);
+    }
+    renderScore();
+  }
+
+  // ---- Question modal ----
+  var qOverlay = document.getElementById("qOverlay");
+  var qCat = document.getElementById("qCat");
+  var qPoints = document.getElementById("qPoints");
+  var qText = document.getElementById("qText");
+  var answerBox = document.getElementById("answerBox");
+  var aText = document.getElementById("aText");
+  var aFollow = document.getElementById("aFollow");
+  var stageQuestion = document.getElementById("stageQuestion");
+  var stageAnswer = document.getElementById("stageAnswer");
+
+  function openQuestion(c, l) {
+    var item = gameData[c].questions[l];
+    current = { c: c, l: l, points: item.points };
+    qCat.textContent = gameData[c].category;
+    qPoints.textContent = item.points;
+    qText.textContent = item.question;
+    aText.textContent = item.answer;
+    aFollow.textContent = item.followUp;
+
+    answerBox.className = "answer-box";       // hide answer
+    stageQuestion.style.display = "flex";     // show reveal + back
+    stageAnswer.style.display = "none";       // hide scoring
+    qOverlay.className = "overlay open";
+  }
+
+  function closeQuestion() {
+    qOverlay.className = "overlay";
+    current = null;
+  }
+
+  function revealAnswer() {
+    answerBox.className = "answer-box show";
+    stageQuestion.style.display = "none";
+    stageAnswer.style.display = "flex";
+  }
+
+  function markUsed(addPoints) {
+    if (!current) return;
+    var k = keyOf(current.c, current.l);
+    if (!state.used[k]) {
+      state.used[k] = true;
+      if (addPoints) state.score += current.points;
+    }
+    saveState();
+    closeQuestion();
+    renderBoard();
+  }
+
+  function newGame() {
+    state = { score: 0, used: {} };
+    saveState();
+    closeQuestion();
+    renderBoard();
+  }
+
+  // ---- Rules modal ----
+  var rulesOverlay = document.getElementById("rulesOverlay");
+  function openRules() { rulesOverlay.className = "overlay open"; }
+  function closeRules() { rulesOverlay.className = "overlay"; }
+
+  // ---- Wire up handlers ----
+  document.getElementById("btnNew").addEventListener("click", newGame);
+  document.getElementById("btnRules").addEventListener("click", openRules);
+  document.getElementById("btnRulesClose").addEventListener("click", closeRules);
+  document.getElementById("btnReveal").addEventListener("click", revealAnswer);
+  document.getElementById("btnBack1").addEventListener("click", closeQuestion);
+  document.getElementById("btnBack2").addEventListener("click", closeQuestion);
+  document.getElementById("btnGood").addEventListener("click", function () { markUsed(true); });
+  document.getElementById("btnBad").addEventListener("click", function () { markUsed(false); });
+
+  // Zavření kliknutím na tmavé pozadí (mimo modal)
+  qOverlay.addEventListener("click", function (e) {
+    if (e.target === qOverlay) closeQuestion();
+  });
+  rulesOverlay.addEventListener("click", function (e) {
+    if (e.target === rulesOverlay) closeRules();
+  });
+
+  // ---- Init ----
+  loadState();
+  renderBoard();
+  console.log("Game loaded");
+})();
+</script>
+</body>
+</html>
